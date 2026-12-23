@@ -77,6 +77,27 @@ internal static class AutomaticBackupTests {
   }finally{File.Move(savedDb,db);}
   bool rejected=false;try{AutoBackup.Run(Path.Combine(home,"demo.db"),day);}catch(ArgumentException){rejected=true;}
   Need(rejected,"Demo backup isolation");
+  foreach(string kind in new[]{"cabinet","project","box","combined"}){
+   var boxStart=Startup.Open(new[]{"--data-dir",Path.Combine(root,"empty-stock-"+kind)});
+   long? cabinet=null,project=null;
+   using(var s=new InventoryStore(boxStart.Database)){
+    if(kind=="cabinet"||kind=="combined")cabinet=s.AddCabinet("只有柜盒的库",3,4);
+    if(kind=="project"||kind=="combined")project=s.AddBoxProject("维修项目","不能遗漏");
+    if(kind=="box"||kind=="combined")s.AddStorageBox(new StorageBox{Code="ONLY-BOX",Name="无库存盒",Source="采购",CabinetId=cabinet,ProjectId=project,Row=cabinet.HasValue?2:0,Column=cabinet.HasValue?2:0,Span=2});
+    Need(s.ListParts(true).Count==0&&s.Query("SELECT * FROM oplog").Count==0,"Box-only fixture unexpectedly contains stock");
+    Need(AutoBackup.Run(boxStart.Database,day)==AutomaticBackupState.Saved,"Box-only state skipped daily backup: "+kind);
+   }
+   string snapshot=Directory.GetFiles(AutoBackup.Folder(boxStart.Database),"partsdesk-auto-????-??-??-*.db").Single();
+   string restored=Path.Combine(Path.GetDirectoryName(boxStart.Database),"restored.db"),previous=Path.Combine(Path.GetDirectoryName(boxStart.Database),"previous.db");
+   using(var s=new InventoryStore(restored)){}
+   InventoryStore.RestoreBackup(snapshot,restored,previous);
+   using(var s=new InventoryStore(restored)){
+    Need(s.ListParts(true).Count==0&&s.ListCabinets().Count==(cabinet.HasValue?1:0)&&s.ListBoxProjects().Count==(project.HasValue?1:0),"Automatic backup lost cabinet/project-only state: "+kind);
+    Need(s.ListStorageBoxes().Count==((kind=="box"||kind=="combined")?1:0),"Automatic backup lost boxes: "+kind);
+    if(kind=="combined"){var b=s.ListStorageBoxes().Single();Need(b.CabinetId==cabinet&&b.ProjectId==project&&b.Row==2&&b.Column==2&&b.Span==2,"Automatic backup lost box placement/association");}
+   }
+  }
   Console.WriteLine("PASS: portable path, real cross-process lock, SQLite stock+ledger snapshot, same-day immutable, next-day freshness, 30 copies, failure preserves old, demo isolation");
+  Console.WriteLine("PASS: cabinet-only, project-only, box-only and combined empty-stock automatic snapshots and full-state restore");
  }
 }

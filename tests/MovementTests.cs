@@ -61,7 +61,7 @@ class MovementTests {
      old.Execute("PRAGMA user_version=0");
    }
    using(var s=new InventoryStore(preUpgrade)){
-     Assert(Convert.ToInt64(s.Query("PRAGMA user_version")[0]["user_version"])==1);
+     Assert(Convert.ToInt64(s.Query("PRAGMA user_version")[0]["user_version"])==2);
      var old=s.ListParts().Single();
      Assert(old.CatalogId==old.Id&&old.Box=="oldbox"&&old.QtyExact==3&&s.Query("SELECT * FROM alias").Count==1);
    }

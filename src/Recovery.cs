@@ -56,14 +56,14 @@ public sealed partial class InventoryStore {
   store.Execute("PRAGMA query_only=ON");
   store.Execute("PRAGMA trusted_schema=OFF");
   var version=Convert.ToInt64(store.Query("PRAGMA user_version")[0]["user_version"]);
-  if(version<0||version>1)throw new InvalidDataException("备份数据库版本不受支持："+version);
+  if(version<0||version>2)throw new InvalidDataException("备份数据库版本不受支持："+version);
   var check=store.Query("PRAGMA integrity_check");
   if(check.Count!=1||!check[0].Values.Contains("ok"))
    throw new InvalidDataException("SQLite 完整性校验失败。");
   if(store.Query("SELECT name FROM sqlite_master WHERE type IN ('trigger','view') OR (type='table' AND upper(ltrim(sql)) LIKE 'CREATE VIRTUAL TABLE%')").Count!=0)
    throw new InvalidDataException("备份含不支持的触发器、视图或虚表。");
   foreach(var item in new[]{
-    "part:id name category package value value_norm spec voltage_max qty_mode qty_exact qty_approx qty_note box slot last_confirmed_at note created_at updated_at archived revision",
+    "part:id name category package value value_norm spec voltage_max qty_mode qty_exact qty_approx qty_note box slot last_confirmed_at note created_at updated_at"+(version>=1?" archived revision catalog_id":""),
     "alias:id part_id field pattern",
     "oplog:id ts batch_id action part_id delta payload undone"}) {
    var pair=item.Split(':');
@@ -75,6 +75,7 @@ public sealed partial class InventoryStore {
   }
   if(store.Query("PRAGMA foreign_key_check").Count!=0)
    throw new InvalidDataException("备份存在已失效的数据引用。");
+  if(version==2)ValidateBoxSchema(store);
  }
 
  // The caller must close its own SQLite connection and own the application's process mutex.
@@ -107,7 +108,7 @@ public sealed partial class InventoryStore {
    }
    InspectBackup(stage);
    // Run the same schema initialization that the application uses, only on the private copy.
-   using(var staged=new InventoryStore(stage))RecoveryValidate(staged);
+   using(var staged=new InventoryStore(stage,6)){staged.Execute("PRAGMA trusted_schema=OFF");staged.Schema();RecoveryValidate(staged);}
    InspectBackup(stage);
    RecoveryNoSidecars(source);
    InspectBackup(destination);

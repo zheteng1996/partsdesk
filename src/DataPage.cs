@@ -145,7 +145,7 @@ namespace Inventory {
   internal void Verify(string directory) {
     Action<bool,string> test=(ok,name)=>{if(!ok)throw new InvalidOperationException("Check failed: "+name);};
     test(store.ListParts().Count==13,"synthetic startup count");
-    test(Dark&&page=="workbench","default dark workbench entry");
+    test(Dark&&page=="cabinets","default dark cabinet entry");
     ShowPage("workbench");UpdateLayout();
     test(dashboardTable.Items.Count==13&&dashboardBulkAction.IsVisible,"workbench inventory and intake entry");
     if(dashboardContainsRail)test(dashboardRingSum==13&&dashboardBomAction.IsVisible&&dashboardContainsLocation,"data-backed category ring, BOM and locations");
@@ -250,7 +250,8 @@ fault";
     finally{bulkProbe=null;}
     if(bulkError!=null)throw bulkError;
     test(store.ListParts().Count==seedBefore+1&&store.ListParts().Count(r=>r.Value=="8.2k")==1,"actual bulk confirmation adds only accepted row");
-    File.WriteAllText(Path.Combine(directory,"verification.txt"),"PASS: default graphite workbench, authentic category and issue history, interactive exact location drill-down, data bootstrap, stock search, global finder empty and open, 5 BOM states, visible candidate identity and review, purchase CSV serialization, default Enter is No for real issue/undo dialogs, exact-only transaction, actual bulk preview/cancel/commit, backup/restore with rollback, light/dark and modal WPF captures.");
+    VerifyCompactBoxes(directory);
+    File.WriteAllText(Path.Combine(directory,"verification.txt"),"PASS: default cabinet entry and compact cabinet flows (see cabinet-verification.txt), graphite workbench, authentic category and issue history, interactive exact location drill-down, data bootstrap, stock search, global finder empty and open, 5 BOM states, visible candidate identity and review, purchase CSV serialization, default Enter is No for real issue/undo dialogs, exact-only transaction, actual bulk preview/cancel/commit, backup/restore with rollback, light/dark and modal WPF captures.");
   }
  }
 }

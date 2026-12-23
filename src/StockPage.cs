@@ -28,7 +28,7 @@ namespace Inventory {
   static bool IsStale(Part p) { DateTime d;return (p.QtyMode=="exact"&&!p.QtyExact.HasValue)||!DateTime.TryParse(p.LastConfirmedAt,CultureInfo.InvariantCulture,DateTimeStyles.None,out d)||d<DateTime.Now.AddDays(-180); }
   static bool IsLow(Part p){return !p.Archived && p.QtyMode=="exact" && p.QtyExact.HasValue && p.QtyExact.Value<=5;}
   void DrawInventory() {
-    newStockButton=Btn("＋ 新增元器件",delegate {Edit(null);},true);
+    newStockButton=Btn("＋ 新增物品",delegate {Edit(null);},true);
     stockMoveButton=null;
     var work=Work("库存工作台","库存与位置","按料号、值或盒位找料。只有已核对的精确库存可确认领用。",
       Row(Btn("批量入库",Bulk),newStockButton));
@@ -56,7 +56,7 @@ namespace Inventory {
     var prompt=Txt("搜索料号、值、封装或盒位  /  Ctrl+F",12,muted);prompt.Margin=Gap(11,0,0,0);prompt.IsHitTestVisible=false;searchFrame.Children.Add(prompt);
     controls.Children.Add(searchFrame);Dock(list,controls,System.Windows.Controls.Dock.Top);
     var count=Txt("",11,muted);count.Margin=Gap(10,5,7,5);var low=new DockPanel{Margin=Gap(0,0,0,1)};Dock(list,low,System.Windows.Controls.Dock.Bottom);
-    stockViewTable=Table("元器件|Name|2.2*","值 / 型号|Value|1.2*","封装|Package|.85*","库存|Qty|.8*|strong","盒位|Location|1*","盘点|Fresh|.75*");
+    stockViewTable=Table("物品|Name|2.2*","值 / 型号|Value|1.2*","封装 / 尺寸|Package|.85*","库存|Qty|.8*|strong","盒位|Location|1*","盘点|Fresh|.75*");
     var table=stockViewTable;
     var peek=Btn("详情",delegate{var s=table.SelectedItem as StockRow;if(s!=null)NarrowDetail(s.Item);});peek.MinHeight=29;peek.Margin=Gap(0,3,4,3);peek.Padding=Gap(9,2,9,2);
     var copy=Btn("复制位置",delegate{var s=table.SelectedItem as StockRow;if(s!=null){Clipboard.SetText(LocLabel(LocKey(s.Item)));Say("位置已复制："+s.Location);}});copy.MinHeight=29;copy.Margin=Gap(0,3,8,3);copy.Padding=Gap(9,2,9,2);
@@ -64,7 +64,7 @@ namespace Inventory {
     if(compact)table.RowHeight=32;
     var tableArea=new Grid();tableArea.Children.Add(table);
     var empty=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(14)};
-    empty.Children.Add(Txt(parts.Count==0?"还没有元器件":"没有符合条件的记录",17,ink,true));
+    empty.Children.Add(Txt(parts.Count==0?"还没有物品":"没有符合条件的记录",17,ink,true));
     var emptyText=Txt(parts.Count==0?"可以逐项新增，也可从 CSV 或 Excel 批量入库。":"试试更短的关键字，或切回全部库存。",12,muted);emptyText.Margin=Gap(0,7,0,12);empty.Children.Add(emptyText);
     if(parts.Count==0) empty.Children.Add(Btn("批量入库",Bulk,true));
     tableArea.Children.Add(empty);list.Children.Add(tableArea);
@@ -96,12 +96,18 @@ namespace Inventory {
   }
   UIElement Detail(Part p) {
     var dock=new DockPanel();var body=new StackPanel();
-    body.Children.Add(Txt("选中器件",11,leaf,true));
-    if(p==null) { var n=Txt("尚未选择器件",17,ink,true);n.Margin=Gap(0,9,0,0);body.Children.Add(n); dock.Children.Add(body);return dock; }
+    body.Children.Add(Txt("选中物品",11,leaf,true));
+    if(p==null) { var n=Txt("尚未选择物品",17,ink,true);n.Margin=Gap(0,9,0,0);body.Children.Add(n); dock.Children.Add(body);return dock; }
     var name=Txt(p.Name,20,ink,true);name.Margin=Gap(0,8,0,4);body.Children.Add(name);
     body.Children.Add(Txt(string.Join("  ·  ",new[]{p.Value,p.Package,p.Category}.Where(x=>!string.IsNullOrWhiteSpace(x))),12,muted));
     var position=new StackPanel();position.Children.Add(Txt("取料位置",11,muted,true));position.Children.Add(Txt(Locate(p),21,leaf,true));
     body.Children.Add(new Border{Child=position,Background=C("#E8F3EC"),CornerRadius=new CornerRadius(7),Padding=new Thickness(10),Margin=Gap(0,14,0,11)});
+    var registered=store.ListStorageBoxes().FirstOrDefault(b=>InStorageBox(p,b));
+    if(registered!=null){
+      body.Children.Add(Txt(StoragePosition(registered,store.ListCabinets()),12,muted));
+      var locate=GAction("在小盒柜中定位","box",delegate{LocateStorageBox(registered);},2);
+      locate.Margin=Gap(0,8,0,12);body.Children.Add(locate);
+    }
     body.Children.Add(Txt("库存  "+Quantity(p),14,ink,true));
     body.Children.Add(Txt("库存记录 #"+p.Id,10,muted));
     var last=Txt("上次盘点："+(string.IsNullOrEmpty(p.LastConfirmedAt)?"尚未确认":p.LastConfirmedAt.Substring(0,Math.Min(10,p.LastConfirmedAt.Length))),11,muted);
@@ -135,15 +141,15 @@ namespace Inventory {
     System.Windows.Automation.AutomationProperties.SetName(box,name);
     parent.Children.Add(Caption(name));parent.Children.Add(box);return box;
   }
-  void Edit(Part p) {
-    var d=Dialog(p==null?"新增元器件":"编辑元器件",625,755);
+  void Edit(Part p, string initialBox=null, string returnPage="stock") {
+    var d=Dialog(p==null?"新增物品":"编辑物品",625,755);
     var shell=new DockPanel{Margin=new Thickness(22)};
     var grid=new Grid();grid.ColumnDefinitions.Add(new ColumnDefinition());grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(15)});grid.ColumnDefinitions.Add(new ColumnDefinition());
     var left=new StackPanel();var right=new StackPanel();grid.Children.Add(left);Grid.SetColumn(right,2);grid.Children.Add(right);
     var name=Field(left,"名称 · 必填",p==null?"":p.Name);var value=Field(right,"值 / 型号",p==null?"":p.Value);
-    var category=Field(left,"分类",p==null?"":p.Category);var package=Field(right,"封装",p==null?"":p.Package);
+    var category=Field(left,"分类",p==null?"":p.Category);var package=Field(right,"封装 / 尺寸",p==null?"":p.Package);
     var spec=Field(left,"规格 / 料号（选填）",p==null?"":p.Spec);var voltage=Field(right,"额定电压 V（选填，整数）",p==null?"":Convert.ToString(p.VoltageMax,CultureInfo.InvariantCulture));
-    var box=Field(left,"盒号",p==null?"":p.Box);var slot=Field(right,"格号",p==null?"":p.Slot);
+    var box=Field(left,"固定盒码 / 原盒号",p==null?(initialBox??""):p.Box);var slot=Field(right,"盒内分格（选填）",p==null?"":p.Slot);
     var modes=new[]{"精确 · 可扣减","估算 · 不扣减","仅记有 · 数量未知"};
     var mode=new ComboBox{ItemsSource=modes,SelectedIndex=p==null||p.QtyMode=="exact"?0:p.QtyMode=="approx"?1:2,Margin=Gap(0,0,0,12)};
     left.Children.Add(Caption("数量口径"));left.Children.Add(mode);System.Windows.Automation.AutomationProperties.SetName(mode,"数量口径");
@@ -154,7 +160,7 @@ namespace Inventory {
     var status=Txt("",12,amber);var button=Btn("保存",delegate {
       try {
         long n=0, v=0;
-        if(string.IsNullOrWhiteSpace(name.Text))throw new FormatException("填写元器件名称。");
+        if(string.IsNullOrWhiteSpace(name.Text))throw new FormatException("填写物品名称。");
         if(qty.IsEnabled && (!long.TryParse(qty.Text,out n)||n<0||n>int.MaxValue))throw new FormatException("数量必须为非负整数（最多 2,147,483,647）。");
         if(voltage.Text.Trim()!=""&&(!long.TryParse(voltage.Text,out v)||v<=0))throw new FormatException("额定电压可留空，或填写正整数。");
         var next=new Part{ Id=p==null?0:p.Id,CatalogId=p==null?0:p.CatalogId,Revision=p==null?0:p.Revision,Name=name.Text.Trim(),Value=value.Text.Trim(),
@@ -174,7 +180,7 @@ namespace Inventory {
     if(editProbe!=null)d.ContentRendered+=delegate{
       d.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle,new Action(delegate{editProbe(d,name,value,category,package,spec,box,slot,qty,button);}));
     };
-    if(d.ShowDialog()==true){ShowPage("stock");Say("记录已保存");}
+    if(d.ShowDialog()==true){ShowPage(returnPage);Say("记录已保存");}
   }
   }
 }

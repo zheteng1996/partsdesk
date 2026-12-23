@@ -47,7 +47,7 @@ public sealed partial class InventoryStore:IDisposable {
  void Check(int rc){if(rc!=0)throw new InvalidOperationException("SQLite "+rc+": "+Z(sqlite3_errmsg(db)));}
  InventoryStore(string path,int flags){CheckOpen(path,flags);}
  void CheckOpen(string path,int flags){try{int rc=sqlite3_open_v2(U(Path.GetFullPath(path)),out db,flags,IntPtr.Zero);Check(rc);Check(sqlite3_busy_timeout(db,3000));}catch{Dispose();throw;}}
- public InventoryStore(string path):this(path,6){try{Execute("PRAGMA trusted_schema=OFF");Schema();}catch{Dispose();throw;}}
+ public InventoryStore(string path):this(path,6){try{Execute("PRAGMA trusted_schema=OFF");PrepareBoxUpgrade(path);Schema();}catch{Dispose();throw;}}
  public void Dispose(){if(db!=IntPtr.Zero){sqlite3_close(db);db=IntPtr.Zero;}}
  List<Dictionary<string,object>> Run(string sql,object[] args,bool rows){
  if(db==IntPtr.Zero)throw new ObjectDisposedException("InventoryStore");

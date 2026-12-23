@@ -37,7 +37,7 @@ namespace Inventory {
         InventoryStore.ConfirmSingleDatabaseLink(option.Database);
         var app=new Application {ShutdownMode=ShutdownMode.OnMainWindowClose};
         Desk.SetTheme(true);
-        var window=new Desk(option.Database,option.Demo);
+        var window=new Desk(option.Database,option.Demo,option.VerifyDemo);
         if(option.VerifyDemo&&args.Length==4){
           window.Width=int.Parse(args[2],CultureInfo.InvariantCulture);
           window.Height=int.Parse(args[3],CultureInfo.InvariantCulture);
@@ -69,15 +69,15 @@ namespace Inventory {
     readonly DockPanel canvas = new DockPanel();
     readonly Border side = new Border();
     TextBlock footer;
-    string page="workbench", stockQuery="", stockScope="全部";
+    string page="cabinets", stockQuery="", stockScope="全部";
     string lastBatch;
     TextBox searchBox;
     Brush ink=C("#172B2D"), muted=C("#536B6C"), line=C("#DCE7E3"), paper=C("#F3F7F4"), leaf=C("#146052"), amber=C("#815022");
     const string Family="Segoe UI, Microsoft YaHei UI";
-    public Desk(string db, bool demo) {
+    public Desk(string db, bool demo, bool legacyDemoFixture=false) {
       database=db; this.demo=demo; store=new InventoryStore(db);
-      if(demo && store.ListParts(true).Count==0){Seed();SeedGraphiteFeed();}
-      Title=demo?"拾件 · 石墨工作台 · 演示":"拾件 · 元器件工作台";
+      if(demo && store.ListParts(true).Count==0){Seed();SeedGraphiteFeed();if(!legacyDemoFixture)SeedCompactCabinet();}
+      Title=demo?"拾件 · 小盒柜 · 演示":"拾件 · 物品工作台";
       MinWidth=750; MinHeight=418; Width=Math.Max(MinWidth,Math.Min(1390,SystemParameters.WorkArea.Width-18)); Height=Math.Max(MinHeight,Math.Min(850,SystemParameters.WorkArea.Height-14));
       WindowStartupLocation=WindowStartupLocation.CenterScreen;
       System.Windows.Shell.WindowChrome.SetWindowChrome(this,new System.Windows.Shell.WindowChrome {
@@ -91,7 +91,7 @@ namespace Inventory {
       side.Background=C("#162F30"); side.Padding=new Thickness(9,11,9,10); root.Children.Add(side);
       Grid.SetColumn(canvas,1); root.Children.Add(canvas);
       PreviewKeyDown+=Keys; Closed+=delegate { store.Dispose(); };
-      SizeChanged+=delegate{Adapt();}; StateChanged+=delegate { if(WindowState!=WindowState.Minimized) ShowPage(page,false); }; ShowPage("workbench");
+      SizeChanged+=delegate{Adapt();}; StateChanged+=delegate { if(WindowState!=WindowState.Minimized) ShowPage(page,false); }; ShowPage("cabinets");
     }
     DispatcherTimer autoBackupTimer;
     DateTime backupRetryUtc=DateTime.MinValue;
@@ -186,7 +186,9 @@ namespace Inventory {
       var message=new Border{Padding=Gap(PageInset,3,PageInset,3),Background=C("#EAF2EE"),Child=footer};
       footer.Foreground=muted;footer.FontSize=11; Dock(canvas,message,System.Windows.Controls.Dock.Bottom);
       Say("就绪");
-      if(id=="stock") DrawInventory();
+      if(id=="cabinets") DrawCabinetPage();
+      else if(id=="projects") DrawBoxProjects();
+      else if(id=="stock") DrawInventory();
       else if(id=="bom") DrawBom();
       else if(id=="workbench") DrawWorkbench();
       else if(id=="location") DrawLocationPage();

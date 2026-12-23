@@ -107,7 +107,7 @@ namespace Inventory {
    foreach(var b in new[]{theme,min,max,close})WindowChrome.SetIsHitTestVisibleInChrome(b,true);
    Dock(tools,system,System.Windows.Controls.Dock.Right);
    var search=Btn("",OpenFinder);
-   var prompt=compact?"搜索器件、型号或盒位   Ctrl+K":"搜索元器件、型号、C 编号、位置    （Ctrl+K）";
+   var prompt=compact?"搜索物品、型号或盒位   Ctrl+K":"搜索物品、型号、C 编号、位置    （Ctrl+K）";
    search.Content=GlyphLabel("search",prompt,muted,13);search.Background=HeaderFill;
    search.HorizontalContentAlignment=HorizontalAlignment.Left;search.HorizontalAlignment=HorizontalAlignment.Stretch;
    search.VerticalAlignment=VerticalAlignment.Center;search.MinHeight=32;search.Padding=Gap(9,4,8,4);
@@ -126,12 +126,13 @@ namespace Inventory {
    badge.Children.Add(Mark("brand",Accent,compact?22:27));
    if(!compact){var title=OneLine("PartDesk",22,ink,true);title.Margin=Gap(7,0,0,0);badge.Children.Add(title);}
    brand.Children.Add(badge);
-   if(!compact){var sub=Txt("元器件仓库管理",11,muted);sub.Margin=Gap(34,1,0,0);brand.Children.Add(sub);}
+   if(!compact){var sub=Txt("物品仓库管理",11,muted);sub.Margin=Gap(34,1,0,0);brand.Children.Add(sub);}
    else brand.HorizontalAlignment=HorizontalAlignment.Center;
    brand.Margin=Gap(compact?0:10,2,0,compact?18:23);
    nodes.Children.Add(brand);
    var defs=new[]{
-    new[]{"workbench","工作台","home","Ctrl+0"},new[]{"stock","元器件库存","stock","Ctrl+1"},
+    new[]{"cabinets","小盒柜","box",""},new[]{"stock","物品库存","stock","Ctrl+1"},
+    new[]{"projects","项目用料","folder",""},new[]{"workbench","库存概览","home","Ctrl+0"},
     new[]{"bom","BOM 对账","doc","Ctrl+2"},new[]{"bulk","批量入库","in",""},
     new[]{"location","存储位置","box","Ctrl+4"},new[]{"history","库存流水","clock","Ctrl+5"},
     new[]{"data","数据管理","db","Ctrl+3"}
@@ -146,7 +147,6 @@ namespace Inventory {
     System.Windows.Automation.AutomationProperties.SetName(b,item[1]);
     nodes.Children.Add(b);
    }
-   Dock(nav,nodes,System.Windows.Controls.Dock.Top);
    if(!shortWindow){
     var bottom=new StackPanel();
     var help=Btn("帮助与快捷键",ShowHelp);
@@ -157,11 +157,11 @@ namespace Inventory {
     if(!compact){var note=Txt(demo?"演示环境  /  本地运行":"离线库存  /  本地运行",10,muted);note.Margin=Gap(10,7,0,4);bottom.Children.Add(note);}
     Dock(nav,bottom,System.Windows.Controls.Dock.Bottom);
    }
-   nav.Children.Add(new Border());
+   nav.Children.Add(new ScrollViewer{Content=nodes,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
    side.Child=nav;
   }
   void ShowHelp() {
-   MessageBox.Show(this,"Ctrl+0  工作台\nCtrl+1  库存　Ctrl+2  BOM　Ctrl+3  数据管理\nCtrl+4  存储位置　Ctrl+5  领料流水\nCtrl+K  全局找料　Ctrl+F  当前库存搜索\nCtrl+N  新增器件　Enter  打开选中记录\n\n正式库和演示库独立，库存流水保留在本机。可在「数据管理」备份或恢复拾件快照。"+LicenseInfo.AboutText,"拾件 · 快捷键与关于",MessageBoxButton.OK,MessageBoxImage.Information);
+   MessageBox.Show(this,"Ctrl+0  工作台\nCtrl+1  库存　Ctrl+2  BOM　Ctrl+3  数据管理\nCtrl+4  存储位置　Ctrl+5  领料流水\nCtrl+K  全局找料　Ctrl+F  当前库存搜索\nCtrl+N  新增物品　Enter  打开选中记录\n\n正式库和演示库独立，库存流水保留在本机。可在「数据管理」备份或恢复拾件快照。"+LicenseInfo.AboutText,"拾件 · 快捷键与关于",MessageBoxButton.OK,MessageBoxImage.Information);
   }
  }
 }

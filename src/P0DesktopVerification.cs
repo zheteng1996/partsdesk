@@ -15,7 +15,7 @@ namespace Inventory {
   // the normal, non-demo profile for this run sits under the test output.
   internal void VerifyClean(string directory){
    Action<bool,string> check=(ok,what)=>{if(!ok)throw new InvalidOperationException("P0: "+what);};
-   check(!demo&&page=="workbench"&&store.ListParts().Count==0&&Timeline(5).Count==0,"ordinary startup must be an empty inventory");
+   check(!demo&&page=="cabinets"&&store.ListParts().Count==0&&Timeline(5).Count==0,"ordinary startup must be an empty inventory");
    check(Path.GetDirectoryName(database)==Path.Combine(directory,"isolated-inventory"),"test data isolation");
    Snapshot(Path.Combine(directory,"p0-empty-workbench.png"));
    var unmanaged=Path.Combine(directory,"未注册旧目录");

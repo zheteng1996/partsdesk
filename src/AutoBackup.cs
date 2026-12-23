@@ -114,7 +114,10 @@ namespace Inventory {
    using(var src=new InventoryStore(database,1)) {
     src.Execute("PRAGMA query_only=ON");
     src.Execute("PRAGMA trusted_schema=OFF");
-    var data=src.Query("SELECT EXISTS(SELECT 1 FROM part) OR EXISTS(SELECT 1 FROM oplog) AS present");
+    long version=(long)src.Query("PRAGMA user_version")[0]["user_version"];
+    if(version<0||version>2)throw new InvalidOperationException("数据库版本不受支持。");
+    string boxes=version==2?" OR EXISTS(SELECT 1 FROM cabinet) OR EXISTS(SELECT 1 FROM box_project) OR EXISTS(SELECT 1 FROM storage_box)":"";
+    var data=src.Query("SELECT EXISTS(SELECT 1 FROM part) OR EXISTS(SELECT 1 FROM oplog)"+boxes+" AS present");
     if(Convert.ToInt64(data[0]["present"],CultureInfo.InvariantCulture)==0)return false;
     CopyNew(src,path);
    }

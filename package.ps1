@@ -4,13 +4,13 @@ param(
     [string]$SourceCommit
 )
 $ErrorActionPreference = 'Stop'
-$version = '0.1.0-beta'
+$version = '0.2.0-box-preview'
 if ([string]::IsNullOrWhiteSpace($OutputFolder)) { $OutputFolder = Join-Path $PSScriptRoot "out\portable-$version" }
 $OutputFolder = [IO.Path]::GetFullPath($OutputFolder)
 $exe = Join-Path $PSScriptRoot 'out\PartsDesk.exe'
 if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Build and test PartsDesk.exe first.' }
 $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
-if ($info.FileVersion -ne '0.1.0.0' -or $info.ProductVersion -ne $version) { throw 'Unexpected PartsDesk version; rebuild and retest.' }
+if ($info.FileVersion -ne '0.2.0.0' -or $info.ProductVersion -ne $version) { throw 'Unexpected PartsDesk version; rebuild and retest.' }
 $hash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash
 if ($ExpectedExeSha256 -and $hash -ne $ExpectedExeSha256) { throw 'Expected tested executable hash does not match.' }
 $binary = [IO.File]::OpenRead($exe)
@@ -32,13 +32,14 @@ if (Test-Path -LiteralPath $OutputFolder) {
 $name = "PartsDesk-$version-windows-x64.zip"
 $pending = Join-Path $OutputFolder '.PartsDesk-package-building'
 $archive = Join-Path $OutputFolder $name
-$whitelist = @('LICENSE','COPYRIGHT','THIRD-PARTY-NOTICES.md','samples/bom-demo.csv','samples/stock-import-demo.csv','samples/stock-paste-demo.csv')
+$whitelist = @('LICENSE','COPYRIGHT','THIRD-PARTY-NOTICES.md','Start-Demo.cmd','docs/BOX-WORKSPACE.md','samples/bom-demo.csv','samples/stock-import-demo.csv','samples/stock-paste-demo.csv')
+$whitelist += @('docs/screenshots/cabinet-dark.png','docs/screenshots/cabinet-light.png','docs/screenshots/cabinet-projects.png','docs/screenshots/cabinet-box-form.png')
 if ((Get-FileHash -LiteralPath (Join-Path $PSScriptRoot 'LICENSE') -Algorithm SHA256).Hash -ne '3972DC9744F6499F0F9B2DBF76696F2AE7AD8AF9B23DDE66D6AF86C9DFB36986') {
     throw 'The official unmodified GPLv3 license text is required for packaging.'
 }
 if (Test-Path -LiteralPath (Join-Path $PSScriptRoot '.git')) {
-    $commitFromGit = git -C $PSScriptRoot rev-parse HEAD
-    if ($LASTEXITCODE -ne 0 -or (git -C $PSScriptRoot status --porcelain)) { throw 'Package only a clean source checkout.' }
+    $commitFromGit = git -c "safe.directory=$($PSScriptRoot.Replace('\','/'))" -C $PSScriptRoot rev-parse HEAD
+    if ($LASTEXITCODE -ne 0 -or (git -c "safe.directory=$($PSScriptRoot.Replace('\','/'))" -C $PSScriptRoot status --porcelain)) { throw 'Package only a clean source checkout.' }
     if ($SourceCommit -and $SourceCommit -ne $commitFromGit) { throw 'SourceCommit does not match the checkout.' }
     $SourceCommit = $commitFromGit
 }
@@ -55,7 +56,7 @@ try {
             }
             $sourceNotice = $z.CreateEntry('SOURCE.txt').Open()
             try {
-                $text = "PartsDesk - GPL-3.0-only. Read LICENSE, COPYRIGHT and THIRD-PARTY-NOTICES.md.`r`nCorresponding source: https://github.com/YYC8039/partsdesk/archive/$SourceCommit.zip`r`nCommit: $SourceCommit`r`nFor a local release candidate this URL may not yet exist. Do not distribute the binary until the exact corresponding source is publicly available alongside it and asset rights are cleared.`r`n"
+                $text = "PartsDesk box preview - GPL-3.0-only. Read LICENSE, COPYRIGHT and THIRD-PARTY-NOTICES.md.`r`nCorresponding source: https://github.com/zheteng1996/partsdesk/archive/$SourceCommit.zip`r`nCommit: $SourceCommit`r`nBased on https://github.com/YYC8039/partsdesk.`r`nFor a local release candidate this URL may not yet exist. Do not distribute the binary until the exact corresponding source is publicly available alongside it and asset rights are cleared.`r`n"
                 $bytes = [Text.Encoding]::ASCII.GetBytes($text)
                 $sourceNotice.Write($bytes,0,$bytes.Length)
             } finally { $sourceNotice.Dispose() }

@@ -13,7 +13,7 @@ public sealed partial class InventoryStore {
  Execute("CREATE TABLE IF NOT EXISTS oplog(id INTEGER PRIMARY KEY AUTOINCREMENT,ts TEXT NOT NULL,batch_id TEXT,action TEXT NOT NULL,part_id INTEGER,delta INTEGER,payload TEXT,undone INTEGER NOT NULL DEFAULT 0)");
  Execute("CREATE INDEX IF NOT EXISTS idx_alias_part ON alias(part_id)");
  Execute("CREATE INDEX IF NOT EXISTS idx_alias_pattern ON alias(pattern)");
- Execute("CREATE INDEX IF NOT EXISTS idx_oplog_batch ON oplog(batch_id)"); MovementSchema();
+ Execute("CREATE INDEX IF NOT EXISTS idx_oplog_batch ON oplog(batch_id)"); MovementSchema(); BoxSchema();
  });
  }
  static string Now(){return DateTime.UtcNow.ToString("o",CultureInfo.InvariantCulture);}

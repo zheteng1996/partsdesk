@@ -13,7 +13,7 @@ class RecoveryTests {
    string live=Path.Combine(root,"current.db"), source=Path.Combine(root,"archive.db"), backup=Path.Combine(root,"previous.db"), trash=Path.Combine(root,"trash.db");
    Make(live,"Before"); Make(source,"After"); File.WriteAllText(trash,"Not a database");
    InventoryStore.InspectBackup(source);
-   using(var src=new InventoryStore(source))src.Execute("PRAGMA user_version=2");
+   using(var src=new InventoryStore(source))src.Execute("PRAGMA user_version=3");
    Reject(()=>InventoryStore.InspectBackup(source),"future schema inspect");
    Reject(()=>InventoryStore.RestoreBackup(source,live,backup),"future schema restore");
    Assert(Name(live)=="Before"&&!File.Exists(backup),"future schema modified destination or created rollback");
