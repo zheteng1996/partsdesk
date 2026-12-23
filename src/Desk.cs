@@ -187,6 +187,7 @@ namespace Inventory {
       footer.Foreground=muted;footer.FontSize=11; Dock(canvas,message,System.Windows.Controls.Dock.Bottom);
       Say("就绪");
       if(id=="cabinets") DrawCabinetPage();
+      else if(id=="controller") DrawControllerPage();
       else if(id=="projects") DrawBoxProjects();
       else if(id=="stock") DrawInventory();
       else if(id=="bom") DrawBom();

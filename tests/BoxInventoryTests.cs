@@ -12,7 +12,7 @@ class BoxInventoryTests {
   using(var s=new InventoryStore(path)){
    long id=s.Add(new Part{Name="普通物品",Box=" legacy-a ",Slot="旧格",QtyExact=7,Note="原始备注"});
    s.Execute("INSERT INTO alias(part_id,field,pattern) VALUES(?,?,?)",id,"name","旧别名");
-   s.Execute("DROP TABLE storage_box");s.Execute("DROP TABLE cabinet");s.Execute("DROP TABLE box_project");
+   s.Execute("DROP TABLE controller_task");s.Execute("DROP TABLE controller_cabinet");s.Execute("DROP TABLE storage_box");s.Execute("DROP TABLE cabinet");s.Execute("DROP TABLE box_project");
    if(version==0){s.Execute("DROP INDEX idx_part_catalog");s.Execute("ALTER TABLE part DROP COLUMN catalog_id");s.Execute("ALTER TABLE part DROP COLUMN archived");s.Execute("ALTER TABLE part DROP COLUMN revision");}
    s.Execute("PRAGMA user_version="+version);
   }
@@ -24,8 +24,8 @@ class BoxInventoryTests {
    string path=Path.Combine(root,"boxes.db"),backup=Path.Combine(root,"backup.db"),dest=Path.Combine(root,"dest.db"),rollback=Path.Combine(root,"rollback.db");
    long cabinet,project,first,part,second;
    using(var s=new InventoryStore(path)){
-    Assert((long)s.Query("PRAGMA user_version")[0]["user_version"]==2,"new schema version");
-    Reject(()=>s.AddCabinet("bad",13,1),"cabinet over 144 cells");Reject(()=>s.AddCabinet("bad",0,1),"zero rows");
+    Assert((long)s.Query("PRAGMA user_version")[0]["user_version"]==3,"new schema version");
+    Reject(()=>s.AddCabinet("bad",17,1),"cabinet over 16 rows");Reject(()=>s.AddCabinet("bad",0,1),"zero rows");
     cabinet=s.AddCabinet("轻型柜",2,4);project=s.AddBoxProject("台灯维修","电路及外壳");
     var a=Box(" a-01 ",cabinet,1,1,2);a.ProjectId=project;first=s.AddStorageBox(a);
     Assert(a.Code=="A-01"&&a.Id==first&&a.Revision==0,"create return values");
@@ -99,7 +99,7 @@ class BoxInventoryTests {
     Assert(File.ReadAllBytes(legacy).SequenceEqual(before),"old restore source changed");
     using(var s=new InventoryStore(restored)){Assert(s.ListParts().Single().Box==" legacy-a "&&s.ListStorageBoxes().Count==0,"old restore migrated");}
     using(var s=new InventoryStore(legacy)){
-     Assert((long)s.Query("PRAGMA user_version")[0]["user_version"]==2,"old schema upgrade");
+     Assert((long)s.Query("PRAGMA user_version")[0]["user_version"]==3,"old schema upgrade");
      var p=s.ListParts().Single();Assert(p.QtyExact==7&&p.Box==" legacy-a "&&p.Slot=="旧格"&&p.Note=="原始备注"&&p.CatalogId==p.Id&&s.Query("SELECT * FROM alias").Count==1,"migration preserves old stock");
      s.AddStorageBox(Box("LEGACY-A",null,0,0,1));
     }
@@ -111,7 +111,7 @@ class BoxInventoryTests {
     using(var s=new InventoryStore(legacy)){Assert(s.ListStorageBoxes().Count==1,"reopen after legacy adoption");}
     Assert(Directory.GetFiles(root,"v"+version+".db.before-box-v2-*.db").Length==1&&File.ReadAllBytes(snapshots[0]).SequenceEqual(snapshot),"reopening created or overwrote migration snapshot");
    }
-   string future=Path.Combine(root,"future.db");using(var s=new InventoryStore(future)){s.Add(new Part{Name="future",QtyExact=1});s.Execute("PRAGMA user_version=3");}
+   string future=Path.Combine(root,"future.db");using(var s=new InventoryStore(future)){s.Add(new Part{Name="future",QtyExact=1});s.Execute("PRAGMA user_version=4");}
    var futureBytes=File.ReadAllBytes(future);Reject(()=>{using(var s=new InventoryStore(future)){}},"future open");
    Assert(File.ReadAllBytes(future).SequenceEqual(futureBytes)&&Directory.GetFiles(root,"future.db.before-box-v2-*.db").Length==0,"future schema mutated or snapshotted");
    string bad=Path.Combine(root,"bad.db");File.Copy(backup,bad);
@@ -122,7 +122,7 @@ class BoxInventoryTests {
    string incomplete=Path.Combine(root,"incomplete.db");File.Copy(backup,incomplete);
    using(var s=new InventoryStore(incomplete)){s.Execute("DROP TABLE storage_box");}
    Reject(()=>InventoryStore.InspectBackup(incomplete),"v2 missing box table");
-   string[] corruptions={"UPDATE cabinet SET rows=13","UPDATE storage_box SET revision=-1","UPDATE storage_box SET revision=0.5","UPDATE storage_box SET code='lowercase' WHERE id="+first,"UPDATE storage_box SET source='未知' WHERE id="+first,"UPDATE storage_box SET note=replace(hex(zeroblob(251)),'0','x') WHERE id="+first,"UPDATE storage_box SET project_id=999 WHERE id="+first,"UPDATE storage_box SET column=4 WHERE id="+first};
+   string[] corruptions={"UPDATE cabinet SET rows=17","UPDATE storage_box SET revision=-1","UPDATE storage_box SET revision=0.5","UPDATE storage_box SET code='lowercase' WHERE id="+first,"UPDATE storage_box SET source='未知' WHERE id="+first,"UPDATE storage_box SET note=replace(hex(zeroblob(251)),'0','x') WHERE id="+first,"UPDATE storage_box SET project_id=999 WHERE id="+first,"UPDATE storage_box SET column=4 WHERE id="+first};
    for(int i=0;i<corruptions.Length;i++){
     string invalidBackup=Path.Combine(root,"invalid-rule-"+i+".db");File.Copy(backup,invalidBackup);
     using(var s=new InventoryStore(invalidBackup)){s.Execute("PRAGMA ignore_check_constraints=ON");s.Execute("PRAGMA foreign_keys=OFF");s.Execute(corruptions[i]);}

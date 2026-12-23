@@ -16,10 +16,11 @@ public sealed class StorageBox {
 public sealed partial class InventoryStore {
  void PrepareBoxUpgrade(string path) {
   long version=(long)Query("PRAGMA user_version")[0]["user_version"];
-  if(version<0||version>2)throw new InvalidOperationException("数据库版本不受支持："+version);
-  if(version==2)return;
-  if(Query("SELECT name FROM sqlite_master WHERE type='table' AND name='part'").Count==1 && Query("SELECT id FROM part LIMIT 1").Count!=0)
-   CopyNew(this,Path.GetFullPath(path)+".before-box-v2-"+DateTime.UtcNow.ToString("yyyyMMdd-HHmmssfff")+"-"+Guid.NewGuid().ToString("N")+".db");
+  if(version<0||version>3)throw new InvalidOperationException("数据库版本不受支持："+version);
+  if(version==3)return;
+  bool data=Query("SELECT name FROM sqlite_master WHERE type='table' AND name='part'").Count==1 && Query("SELECT id FROM part LIMIT 1").Count!=0;
+  if(version==2&&!data)data=Query("SELECT id FROM cabinet LIMIT 1").Count!=0||Query("SELECT id FROM box_project LIMIT 1").Count!=0||Query("SELECT id FROM storage_box LIMIT 1").Count!=0;
+  if(data)CopyNew(this,Path.GetFullPath(path)+(version<2?".before-box-v2-":".before-controller-v3-")+DateTime.UtcNow.ToString("yyyyMMdd-HHmmssfff")+"-"+Guid.NewGuid().ToString("N")+".db");
  }
  void BoxSchema() {
   long version=(long)Query("PRAGMA user_version")[0]["user_version"];
@@ -49,7 +50,7 @@ public sealed partial class InventoryStore {
  public List<Cabinet> ListCabinets() {return Query("SELECT * FROM cabinet ORDER BY id").Select(r=>new Cabinet{Id=N(r,"id").Value,Name=S(r,"name"),Rows=checked((int)N(r,"rows").Value),Columns=checked((int)N(r,"columns").Value)}).ToList();}
  public long AddCabinet(string name,int rows,int columns) {
   name=BoxText((name??"").Trim(),80,"柜名",true);
-  if(rows<1||rows>12||columns<1||columns>12)throw new ArgumentException("柜子的行数和列数须为 1–12。");
+  if(rows<1||rows>16||columns<1||columns>12)throw new ArgumentException("柜子的行数须为 1–16，列数须为 1–12。");
   long id=0;Transaction(delegate{Execute("INSERT INTO cabinet(name,rows,columns) VALUES(?,?,?)",name,rows,columns);id=N(Query("SELECT last_insert_rowid() AS id")[0],"id").Value;});return id;
  }
  public List<BoxProject> ListBoxProjects() {return Query("SELECT * FROM box_project ORDER BY id").Select(r=>new BoxProject{Id=N(r,"id").Value,Name=S(r,"name"),Note=S(r,"note")}).ToList();}
@@ -92,6 +93,7 @@ public sealed partial class InventoryStore {
    var old=GetStorageBox(box.Id);
    if(old.Revision!=box.Revision||box.Revision==long.MaxValue)throw new InvalidOperationException("盒子已被修改，请刷新后重试。");
    if(old.Code!=BoxCode(box.Code))throw new InvalidOperationException("盒码创建后不能修改。");
+   if((old.CabinetId!=box.CabinetId||old.Row!=box.Row||old.Column!=box.Column||old.Span!=box.Span)&&BoxHasActiveControllerTask(box.Id))throw new InvalidOperationException("盒子有未结束的柜控任务，不能移动或更改占位。");
    var values=BoxValues(box,box.Id);
    if(Execute("UPDATE storage_box SET code=?,name=?,source=?,size=?,note=?,cabinet_id=?,project_id=?,row=?,column=?,span=?,revision=revision+1 WHERE id=? AND revision=?",values.Concat(new object[]{box.Id,box.Revision}).ToArray())!=1)throw new InvalidOperationException("盒子已被修改，请刷新后重试。");
   });
@@ -101,6 +103,7 @@ public sealed partial class InventoryStore {
   Transaction(delegate{
    var box=GetStorageBox(id);
    if(box.Revision!=expectedRevision)throw new InvalidOperationException("盒子已被修改，请刷新后重试。");
+   if(BoxHasActiveControllerTask(id))throw new InvalidOperationException("盒子有未结束的柜控任务，不能删除。");
    if(ListParts(true).Any(p=>SameSite(p.Box,box.Code)))throw new InvalidOperationException("盒子仍有关联库存（含归档记录），请先处理库存后再删除。");
    if(Execute("DELETE FROM storage_box WHERE id=? AND revision=?",id,expectedRevision)!=1)throw new InvalidOperationException("盒子已被修改，请刷新后重试。");
   });
@@ -112,7 +115,7 @@ public sealed partial class InventoryStore {
   }
   try {
    var cabinets=store.ListCabinets();var projects=store.ListBoxProjects();var boxes=store.ListStorageBoxes();
-   foreach(var c in cabinets) {BoxText(c.Name,80,"柜名",true);if(c.Id<=0||c.Rows<1||c.Rows>12||c.Columns<1||c.Columns>12)throw new InvalidDataException("柜子尺寸或编号无效。");}
+   foreach(var c in cabinets) {BoxText(c.Name,80,"柜名",true);if(c.Id<=0||c.Rows<1||c.Rows>16||c.Columns<1||c.Columns>12)throw new InvalidDataException("柜子尺寸或编号无效。");}
    foreach(var p in projects) {BoxText(p.Name,80,"项目名",true);BoxText(p.Note,500,"项目备注",false);if(p.Id<=0)throw new InvalidDataException("项目编号无效。");}
    if(cabinets.Select(c=>c.Id).Distinct().Count()!=cabinets.Count||projects.Select(p=>p.Id).Distinct().Count()!=projects.Count||boxes.Select(b=>b.Id).Distinct().Count()!=boxes.Count)throw new InvalidDataException("盒柜数据含重复编号。");
    foreach(var b in boxes) {

@@ -56,12 +56,13 @@ class MovementTests {
    using(var old=new InventoryStore(preUpgrade)){
      long id=old.Add(new Part{Name="old",QtyExact=3,Box="oldbox",Slot="oldslot"});
      old.Execute("INSERT INTO alias(part_id,field,pattern) VALUES(?,?,?)",id,"name","oldalias");
+     old.Execute("DROP TABLE controller_task");old.Execute("DROP TABLE controller_cabinet");
      old.Execute("DROP INDEX idx_part_catalog");
      old.Execute("ALTER TABLE part DROP COLUMN catalog_id");
      old.Execute("PRAGMA user_version=0");
    }
    using(var s=new InventoryStore(preUpgrade)){
-     Assert(Convert.ToInt64(s.Query("PRAGMA user_version")[0]["user_version"])==2);
+     Assert(Convert.ToInt64(s.Query("PRAGMA user_version")[0]["user_version"])==3);
      var old=s.ListParts().Single();
      Assert(old.CatalogId==old.Id&&old.Box=="oldbox"&&old.QtyExact==3&&s.Query("SELECT * FROM alias").Count==1);
    }

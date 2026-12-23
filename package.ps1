@@ -4,13 +4,13 @@ param(
     [string]$SourceCommit
 )
 $ErrorActionPreference = 'Stop'
-$version = '0.2.0-box-preview'
+$version = '0.3.0-controller-sim'
 if ([string]::IsNullOrWhiteSpace($OutputFolder)) { $OutputFolder = Join-Path $PSScriptRoot "out\portable-$version" }
 $OutputFolder = [IO.Path]::GetFullPath($OutputFolder)
 $exe = Join-Path $PSScriptRoot 'out\PartsDesk.exe'
 if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Build and test PartsDesk.exe first.' }
 $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
-if ($info.FileVersion -ne '0.2.0.0' -or $info.ProductVersion -ne $version) { throw 'Unexpected PartsDesk version; rebuild and retest.' }
+if ($info.FileVersion -ne '0.3.0.0' -or $info.ProductVersion -ne $version) { throw 'Unexpected PartsDesk version; rebuild and retest.' }
 $hash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash
 if ($ExpectedExeSha256 -and $hash -ne $ExpectedExeSha256) { throw 'Expected tested executable hash does not match.' }
 $binary = [IO.File]::OpenRead($exe)
@@ -32,8 +32,9 @@ if (Test-Path -LiteralPath $OutputFolder) {
 $name = "PartsDesk-$version-windows-x64.zip"
 $pending = Join-Path $OutputFolder '.PartsDesk-package-building'
 $archive = Join-Path $OutputFolder $name
-$whitelist = @('LICENSE','COPYRIGHT','THIRD-PARTY-NOTICES.md','Start-Demo.cmd','docs/BOX-WORKSPACE.md','samples/bom-demo.csv','samples/stock-import-demo.csv','samples/stock-paste-demo.csv')
+$whitelist = @('LICENSE','COPYRIGHT','THIRD-PARTY-NOTICES.md','Start-Demo.cmd','docs/BOX-WORKSPACE.md','docs/CONTROLLER-SIMULATION.md','samples/bom-demo.csv','samples/stock-import-demo.csv','samples/stock-paste-demo.csv')
 $whitelist += @('docs/screenshots/cabinet-dark.png','docs/screenshots/cabinet-light.png','docs/screenshots/cabinet-projects.png','docs/screenshots/cabinet-box-form.png')
+$whitelist += @('docs/screenshots/controller-at-port.png','docs/screenshots/controller-simulation.png','tools/verify-controller-map.ps1')
 if ((Get-FileHash -LiteralPath (Join-Path $PSScriptRoot 'LICENSE') -Algorithm SHA256).Hash -ne '3972DC9744F6499F0F9B2DBF76696F2AE7AD8AF9B23DDE66D6AF86C9DFB36986') {
     throw 'The official unmodified GPLv3 license text is required for packaging.'
 }
@@ -56,7 +57,7 @@ try {
             }
             $sourceNotice = $z.CreateEntry('SOURCE.txt').Open()
             try {
-                $text = "PartsDesk box preview - GPL-3.0-only. Read LICENSE, COPYRIGHT and THIRD-PARTY-NOTICES.md.`r`nCorresponding source: https://github.com/zheteng1996/partsdesk/archive/$SourceCommit.zip`r`nCommit: $SourceCommit`r`nBased on https://github.com/YYC8039/partsdesk.`r`nFor a local release candidate this URL may not yet exist. Do not distribute the binary until the exact corresponding source is publicly available alongside it and asset rights are cleared.`r`n"
+                $text = "PartsDesk controller simulation - GPL-3.0-only. Read LICENSE, COPYRIGHT and THIRD-PARTY-NOTICES.md.`r`nCorresponding source: https://github.com/zheteng1996/partsdesk/archive/$SourceCommit.zip`r`nCommit: $SourceCommit`r`nBased on https://github.com/YYC8039/partsdesk.`r`nFor a local release candidate this URL may not yet exist. Do not distribute the binary until the exact corresponding source is publicly available alongside it and asset rights are cleared.`r`n"
                 $bytes = [Text.Encoding]::ASCII.GetBytes($text)
                 $sourceNotice.Write($bytes,0,$bytes.Length)
             } finally { $sourceNotice.Dispose() }

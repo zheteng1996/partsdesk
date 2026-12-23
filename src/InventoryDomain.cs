@@ -2,8 +2,9 @@ using System; using System.Linq; using System.Collections.Generic; using System.
 namespace Inventory {
 public sealed partial class InventoryStore {
  void Schema(){
- Execute("PRAGMA foreign_keys=ON");
- Transaction(delegate{
+ bool migrating=(long)Query("PRAGMA user_version")[0]["user_version"]<3;
+ Execute(migrating?"PRAGMA foreign_keys=OFF":"PRAGMA foreign_keys=ON");
+ try { Transaction(delegate{
  Execute("CREATE TABLE IF NOT EXISTS part (id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,category TEXT DEFAULT '',package TEXT DEFAULT '',value TEXT DEFAULT '',value_norm TEXT DEFAULT '',spec TEXT DEFAULT '',voltage_max INTEGER,qty_mode TEXT NOT NULL DEFAULT 'exact',qty_exact INTEGER,qty_approx INTEGER,qty_note TEXT,box TEXT DEFAULT '',slot TEXT DEFAULT '',last_confirmed_at TEXT,note TEXT DEFAULT '',created_at TEXT NOT NULL,updated_at TEXT NOT NULL)");
  var cs=Query("PRAGMA table_info(part)").Select(r=>(string)r["name"]).ToList();
  foreach(string n in "name category package value value_norm spec voltage_max qty_mode qty_exact qty_approx qty_note box slot last_confirmed_at note id created_at updated_at".Split(' '))if(!cs.Contains(n))throw new InvalidOperationException("Unsupported inventory schema: "+n);
@@ -13,8 +14,9 @@ public sealed partial class InventoryStore {
  Execute("CREATE TABLE IF NOT EXISTS oplog(id INTEGER PRIMARY KEY AUTOINCREMENT,ts TEXT NOT NULL,batch_id TEXT,action TEXT NOT NULL,part_id INTEGER,delta INTEGER,payload TEXT,undone INTEGER NOT NULL DEFAULT 0)");
  Execute("CREATE INDEX IF NOT EXISTS idx_alias_part ON alias(part_id)");
  Execute("CREATE INDEX IF NOT EXISTS idx_alias_pattern ON alias(pattern)");
- Execute("CREATE INDEX IF NOT EXISTS idx_oplog_batch ON oplog(batch_id)"); MovementSchema(); BoxSchema();
- });
+ Execute("CREATE INDEX IF NOT EXISTS idx_oplog_batch ON oplog(batch_id)"); MovementSchema(); BoxSchema(); ControllerSchema();
+ if(Query("PRAGMA foreign_key_check").Count!=0)throw new InvalidOperationException("数据库迁移后的引用校验失败。");
+ }); } finally { Execute("PRAGMA foreign_keys=ON"); }
  }
  static string Now(){return DateTime.UtcNow.ToString("o",CultureInfo.InvariantCulture);}
  static string S(Dictionary<string,object> r,string k){return Convert.ToString(r[k],CultureInfo.InvariantCulture);}

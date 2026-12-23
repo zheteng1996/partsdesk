@@ -17,6 +17,21 @@ namespace Inventory {
    if (!int.TryParse(input.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out value)) throw new ArgumentException(label + "需填写整数。");
    return value;
   }
+  void NewMechanicalCabinet() {
+   var dialog=Dialog("添加机械柜 · 144 货位",480,410);
+   var shell=new DockPanel{Margin=new Thickness(22)};var fields=new StackPanel();
+   var name=Field(fields,"柜子名称","C03 机械柜");
+   var prefix=Field(fields,"货位前缀","C03-A144");
+   fields.Children.Add(Txt("固定 16 层 × 9 列。货位层 R01 为最底层，列 C01 在左侧；软件的可视行仍从顶部开始。",12,muted));
+   var error=Txt("",12,Danger);error.Margin=Gap(0,10,0,8);
+   var save=Btn("创建机械柜",delegate{try{
+    selectedCabinet=store.AddControllerCabinet(name.Text,prefix.Text);unplacedBoxes=false;selectedStorageBox=0;selectedCellRow=selectedCellColumn=1;dialog.DialogResult=true;
+   }catch(Exception ex){error.Text=ex.Message;}},true);
+   var cancel=Btn("取消",dialog.Close);cancel.IsCancel=true;
+   var bottom=new StackPanel();bottom.Children.Add(error);bottom.Children.Add(Row(save,cancel));Dock(shell,bottom,System.Windows.Controls.Dock.Bottom);
+   shell.Children.Add(fields);dialog.Content=shell;
+   if(dialog.ShowDialog()==true){ShowPage("cabinets");Say("已创建 144 位机械柜；目前只支持演示模拟");}
+  }
   void NewCabinet() {
    var dialog = Dialog("新建小盒柜", 460, 485);
    var shell = new DockPanel { Margin = new Thickness(22) };

@@ -2,7 +2,9 @@
 
 [English](README.en.md) · [![GPL-3.0-only](docs/gpl-3.0-only.svg)](LICENSE)
 
-> 当前分支为 **v0.2.0-box-preview 紧凑小盒柜预览版**，基于 [YYC8039/partsdesk](https://github.com/YYC8039/partsdesk) 二次开发。
+> 当前分支为 **v0.3.0-controller-sim 紧凑小盒柜预览版**，基于 [YYC8039/partsdesk](https://github.com/YYC8039/partsdesk) 二次开发。
+>
+> 新增 [144 货位柜控模拟联调](docs/CONTROLLER-SIMULATION.md)，当前不连接真实设备。
 >
 > 新增小盒柜格口界面、打印/采购盒档案、单宽/双宽占位、项目归组和通用物品库存。启动进入小盒柜，旧库存与 BOM 继续可用。详见[软件框架、界面与使用说明](docs/BOX-WORKSPACE.md)。下方 Beta 发布链接指向原项目旧版，不含这些新功能。
 

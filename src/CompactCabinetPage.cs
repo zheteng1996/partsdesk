@@ -31,7 +31,10 @@ namespace Inventory {
   }
   string StoragePosition(StorageBox box, IList<Cabinet> cabinets) {
    var cabinet = cabinets.FirstOrDefault(c => c.Id == box.CabinetId);
-   return cabinet == null ? "待摆放" : cabinet.Name + " / " + CellName(box.Row, box.Column) + (box.Span == 2 ? " · 双宽" : "");
+   if(cabinet==null)return "待摆放";
+   string prefix=store.ControllerCabinetPrefix(cabinet.Id);
+   string address=String.IsNullOrEmpty(prefix)?CellName(box.Row,box.Column):prefix+"-R"+(cabinet.Rows+1-box.Row).ToString("00",CultureInfo.InvariantCulture)+"-C"+box.Column.ToString("00",CultureInfo.InvariantCulture);
+   return cabinet.Name + " / " + address + (box.Span == 2 ? " · 双宽" : "");
   }
   Brush BoxTone(StorageBox box) {
    return box.ProjectId.HasValue ? Cyan : box.Source == "打印" ? Good : Accent;
@@ -58,6 +61,7 @@ namespace Inventory {
    if(cabinets.Count==0)unplacedBoxes=true;
    var tools = new WrapPanel();
    tools.Children.Add(GAction("新建柜子", "plus", NewCabinet));
+   var mechanical=GAction("添加 144 位机械柜", "layers", NewMechanicalCabinet);mechanical.Margin=Gap(8,0,0,0);tools.Children.Add(mechanical);
    var add = GAction("登记盒子", "box", delegate { EditStorageBox(null); }, 1); add.Margin = Gap(8, 0, 0, 0); tools.Children.Add(add);
    var work = Work("我的收纳", "小盒柜", "按实际格口找盒子，按盒码管理里面的物品。", tools);
    if (cabinets.Count == 0 && boxes.Count == 0) {
@@ -114,6 +118,9 @@ namespace Inventory {
    Dock(cabinetBody, status, System.Windows.Controls.Dock.Top);
    var count = CabinetText(unplacedBoxes ? placed.Count + " 盒" : placed.Count + " 盒  /  " + total + " 格位     ·     空余 " + (total - used) + " 格", 12, muted);
    count.Margin = Gap(0, 0, 0, 14); Dock(cabinetBody, count, System.Windows.Controls.Dock.Top);
+   if(cabinet!=null&&!String.IsNullOrEmpty(store.ControllerCabinetPrefix(cabinet.Id))) {
+    var direction=Txt("机械层号从下往上：R01 在最底层",11,muted);direction.Margin=Gap(0,0,0,9);Dock(cabinetBody,direction,System.Windows.Controls.Dock.Top);
+   }
    if (!unplacedBoxes && total > 0) {
     var meter = new Grid { Height = 3, Margin = Gap(0, 0, 0, 13), Background = line };
     meter.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(0.001, used), GridUnitType.Star) });
@@ -170,11 +177,13 @@ namespace Inventory {
     cabinetGrid.Children.Add(button); cabinetBoxButtons.Add(box.Id, button);
    }
    if (!unplacedBoxes) {
+    string mechanicalPrefix=store.ControllerCabinetPrefix(cabinet.Id);
     for (int r = 1; r <= cabinet.Rows; r++) for (int c = 1; c <= cabinet.Columns; c++) {
      if (placed.Any(b => b.Row == r && c >= b.Column && c < b.Column + b.Span)) continue;
      int row = r, col = c;
      var body = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
-     body.Children.Add(CabinetText("＋", 19, muted)); body.Children.Add(CabinetText(CellName(r, c), 10, muted));
+     string cellLabel=String.IsNullOrEmpty(mechanicalPrefix)?CellName(r,c):"R"+(cabinet.Rows+1-r).ToString("00",CultureInfo.InvariantCulture)+"-C"+c.ToString("00",CultureInfo.InvariantCulture);
+     body.Children.Add(CabinetText("＋", 19, muted)); body.Children.Add(CabinetText(cellLabel, 10, muted));
      var button = Btn("空格 " + CellName(r, c), delegate { select(null, row, col); });
      button.Content = body; button.MinHeight = compact ? 83 : 92; button.MinWidth = 95;
      button.Margin = new Thickness(3); button.Background = Brushes.Transparent; button.BorderBrush = line;
@@ -219,6 +228,10 @@ namespace Inventory {
    var edit = GAction("编辑 / 移动盒子", "box", delegate { EditStorageBox(box); });
    edit.Margin = Gap(0, 0, 0, 13); header.Children.Add(edit);
    shell.Children.Add(header);
+   if(box.CabinetId.HasValue&&!String.IsNullOrEmpty(store.ControllerCabinetPrefix(box.CabinetId.Value))) {
+    var simulate=GAction("模拟取盒任务", "layers", delegate {controllerBoxId=box.Id;ShowPage("controller");},2);
+    simulate.Margin=Gap(0,0,0,12);shell.Children.Add(simulate);
+   }
    var body = new StackPanel();
    body.Children.Add(CabinetText(box.Source + "  ·  " + (box.Span == 2 ? "双宽 / 占 2 格" : "单宽 / 占 1 格"), 12, BoxTone(box), true));
    if (!string.IsNullOrWhiteSpace(box.Size)) { var size = Txt(box.Size, 12, muted); size.Margin = Gap(0, 5, 0, 0); body.Children.Add(size); }

@@ -56,7 +56,7 @@ public sealed partial class InventoryStore {
   store.Execute("PRAGMA query_only=ON");
   store.Execute("PRAGMA trusted_schema=OFF");
   var version=Convert.ToInt64(store.Query("PRAGMA user_version")[0]["user_version"]);
-  if(version<0||version>2)throw new InvalidDataException("备份数据库版本不受支持："+version);
+  if(version<0||version>3)throw new InvalidDataException("备份数据库版本不受支持："+version);
   var check=store.Query("PRAGMA integrity_check");
   if(check.Count!=1||!check[0].Values.Contains("ok"))
    throw new InvalidDataException("SQLite 完整性校验失败。");
@@ -75,7 +75,8 @@ public sealed partial class InventoryStore {
   }
   if(store.Query("PRAGMA foreign_key_check").Count!=0)
    throw new InvalidDataException("备份存在已失效的数据引用。");
-  if(version==2)ValidateBoxSchema(store);
+  if(version>=2)ValidateBoxSchema(store);
+  if(version>=3)ValidateControllerSchema(store);
  }
 
  // The caller must close its own SQLite connection and own the application's process mutex.

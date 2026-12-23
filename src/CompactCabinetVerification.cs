@@ -76,7 +76,33 @@ namespace Inventory {
    OpenBoxItem(part);check(page=="stock"&&stockViewTable.Items.Count==1,"box content opens inventory record");
    selectedBoxProject=box.ProjectId.Value;ShowPage("projects");Snapshot(Path.Combine(directory,"cabinet-projects.png"));
    using(var reopened=new InventoryStore(database))check(reopened.GetStorageBox(created.Id).Column==2&&reopened.GetPart(part.Id).QtyExact==7,"reopened database retains UI changes");
-   File.WriteAllText(Path.Combine(directory,"cabinet-verification.txt"),"PASS: create cabinet/project, single/double-width render, dark/light, content search, scan to unplaced box, add generic inventory, immutable box code, move without changing stock, collision rejection, project screen, persisted reopen.");
+   VerifyControllerSimulation(directory);
+   File.WriteAllText(Path.Combine(directory,"cabinet-verification.txt"),"PASS: create cabinet/project, single/double-width render, dark/light, content search, scan to unplaced box, add generic inventory, immutable box code, move without changing stock, collision rejection, project screen, persisted reopen; simulated cabinet task, exactly-once stock and restore of fault state.");
+  }
+  void VerifyControllerSimulation(string directory){
+   Action<bool,string> check=(ok,what)=>{if(!ok)throw new InvalidOperationException("Controller UI: "+what);};
+   SetupSimulationExample();UpdateLayout();
+   var cabinet=store.ListCabinets().Single(c=>store.ControllerCabinetPrefix(c.Id)=="C03-A144");
+   var box=store.ListStorageBoxes().Single(b=>b.Code=="SIM-BOX-01");
+   check(cabinet.Rows==16&&cabinet.Columns==9&&box.Row==11&&box.Column==7,"mechanical table mapping");
+   ShowPage("controller");UpdateLayout();Snapshot(Path.Combine(directory,"controller-simulation.png"));
+   check(simulateStart!=null&&simulateStart.IsEnabled,"simulation start is available");
+   simulateStart.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+   var task=store.GetControllerTask(controllerTaskId);
+   check(task.Location=="C03-A144-R06-C07"&&task.State=="fetching","task captures precise location");
+   simulateArrived.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+   check(store.GetControllerTask(task.Id).State=="at_port","simulated arrival");
+   UpdateLayout();Snapshot(Path.Combine(directory,"controller-at-port.png"));
+   simulateQuantity.Text="3";simulateConfirm.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+   store.ConfirmControllerQuantity(task.Id,3);
+   check(store.GetPart(task.PartId).QtyExact==7&&store.GetControllerTask(task.Id).Quantity==3,"repeated confirmation deducted only once");
+   store.ControllerFault(task.Id,"模拟断线");
+   using(var reopened=new InventoryStore(database))check(reopened.GetControllerTask(task.Id).State=="faulted"&&reopened.GetPart(task.PartId).QtyExact==7,"fault and ledger survive reopen");
+   store.ResumeControllerTask(task.Id);ShowPage("controller");
+   simulateReturn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+   check(store.GetControllerTask(task.Id).State=="returning","simulated door close/lock and return request");
+   simulateReturned.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+   check(store.GetControllerTask(task.Id).State=="completed"&&store.GetPart(task.PartId).QtyExact==7,"simulated return completes without second deduction");
   }
  }
 }

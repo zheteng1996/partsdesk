@@ -17,11 +17,12 @@ function Run-Core($name, [string[]]$modules, [string[]]$refs = @()) {
     & $exe
     if ($LASTEXITCODE -ne 0) { throw "$name failed." }
 }
-$inventory = @('InventoryDomain', 'InventoryStore', 'InventoryMovements', 'Recovery', 'BoxInventory')
+$inventory = @('InventoryDomain', 'InventoryStore', 'InventoryMovements', 'Recovery', 'BoxInventory', 'ControllerTasks')
 $bom = @('Bom','BomImportMapping','TabularFiles')
 Run-Core InventoryTests $inventory
 Run-Core MovementTests $inventory
 Run-Core BoxInventoryTests $inventory
+Run-Core ControllerTaskTests $inventory
 Run-Core RecoveryTests $inventory
 Run-Core SafetyInventoryTests $inventory
 Run-Core AutomaticBackupTests ($inventory + @('Startup','AutoBackup'))

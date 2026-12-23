@@ -132,7 +132,7 @@ namespace Inventory {
    nodes.Children.Add(brand);
    var defs=new[]{
     new[]{"cabinets","小盒柜","box",""},new[]{"stock","物品库存","stock","Ctrl+1"},
-    new[]{"projects","项目用料","folder",""},new[]{"workbench","库存概览","home","Ctrl+0"},
+    new[]{"controller","柜控模拟","layers",""},new[]{"projects","项目用料","folder",""},new[]{"workbench","库存概览","home","Ctrl+0"},
     new[]{"bom","BOM 对账","doc","Ctrl+2"},new[]{"bulk","批量入库","in",""},
     new[]{"location","存储位置","box","Ctrl+4"},new[]{"history","库存流水","clock","Ctrl+5"},
     new[]{"data","数据管理","db","Ctrl+3"}

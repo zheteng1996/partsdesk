@@ -1,11 +1,12 @@
-拾件 PartsDesk · v0.2.0-box-preview · Windows x64
+拾件 PartsDesk · v0.3.0-controller-sim · Windows x64
 ================================================
 
 1. 将整个 ZIP 解压到能写入的普通文件夹，双击 PartsDesk.exe。
    不要直接从压缩包内运行，也不要删除 PartsDesk.portable。
 2. 双击 Start-Demo.cmd 查看小盒柜示例。正式使用双击 PartsDesk.exe，首次为空。
    在“小盒柜”创建柜子、选择格口登记盒子，再从盒子详情新增物品。
-3. 到“BOM 对账”打开示例 BOM。先核对不确定匹配与缺口，再确认领料。
+3. 在演示版进入“柜控模拟”，创建模拟示例并按步骤操作；未连接真实机械。
+   到“BOM 对账”打开示例 BOM。先核对不确定匹配与缺口，再确认领料。
 4. 正式库存是同目录 Data\parts.db，显式 --demo 使用单独 Data\demo.db。
    更新前关闭应用并备份 Data 文件夹；替换程序时保留 Data。
 5. 程序运行时有库存、柜、项目或盒子即每天自动备份一次，通常保留最近 30 份，
