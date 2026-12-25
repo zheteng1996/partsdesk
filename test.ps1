@@ -12,17 +12,19 @@ $zipRefs = @("/r:$fw\System.IO.Compression.dll", "/r:$fw\System.Xml.Linq.dll")
 function Run-Core($name, [string[]]$modules, [string[]]$refs = @()) {
     $exe = Join-Path "$base\out" "$name.exe"
     $sources = @($modules | ForEach-Object { Join-Path "$base\src" "$_.cs" })
+    if ($modules -contains 'Al26Workflow') { $sources += Join-Path "$base\tests" 'LegacyAl26Fixture.cs' }
     & $csc /nologo /codepage:65001 /langversion:5 /platform:x64 /optimize+ "/out:$exe" @refs @sources "$base\tests\$name.cs"
     if ($LASTEXITCODE -ne 0) { throw "$name compilation failed." }
     & $exe
     if ($LASTEXITCODE -ne 0) { throw "$name failed." }
 }
-$inventory = @('InventoryDomain', 'InventoryStore', 'InventoryMovements', 'Recovery', 'BoxInventory', 'ControllerTasks')
+$inventory = @('InventoryDomain', 'InventoryStore', 'InventoryMovements', 'Recovery', 'BoxInventory', 'ControllerTasks', 'Al26Workflow')
 $bom = @('Bom','BomImportMapping','TabularFiles')
 Run-Core InventoryTests $inventory
 Run-Core MovementTests $inventory
 Run-Core BoxInventoryTests $inventory
 Run-Core ControllerTaskTests $inventory
+Run-Core Al26WorkflowTests $inventory
 Run-Core RecoveryTests $inventory
 Run-Core SafetyInventoryTests $inventory
 Run-Core AutomaticBackupTests ($inventory + @('Startup','AutoBackup'))

@@ -16,11 +16,13 @@ public sealed class StorageBox {
 public sealed partial class InventoryStore {
  void PrepareBoxUpgrade(string path) {
   long version=(long)Query("PRAGMA user_version")[0]["user_version"];
-  if(version<0||version>3)throw new InvalidOperationException("数据库版本不受支持："+version);
-  if(version==3)return;
+  if(version<0||version>CurrentSchemaVersion)throw new InvalidOperationException("数据库版本不受支持："+version);
+  if(version==CurrentSchemaVersion)return;
   bool data=Query("SELECT name FROM sqlite_master WHERE type='table' AND name='part'").Count==1 && Query("SELECT id FROM part LIMIT 1").Count!=0;
-  if(version==2&&!data)data=Query("SELECT id FROM cabinet LIMIT 1").Count!=0||Query("SELECT id FROM box_project LIMIT 1").Count!=0||Query("SELECT id FROM storage_box LIMIT 1").Count!=0;
-  if(data)CopyNew(this,Path.GetFullPath(path)+(version<2?".before-box-v2-":".before-controller-v3-")+DateTime.UtcNow.ToString("yyyyMMdd-HHmmssfff")+"-"+Guid.NewGuid().ToString("N")+".db");
+  if(version>=2&&!data)data=Query("SELECT id FROM cabinet LIMIT 1").Count!=0||Query("SELECT id FROM box_project LIMIT 1").Count!=0||Query("SELECT id FROM storage_box LIMIT 1").Count!=0;
+  if(version==3&&!data)data=Query("SELECT id FROM controller_task LIMIT 1").Count!=0||Query("SELECT id FROM oplog LIMIT 1").Count!=0;
+  string marker=version<2?".before-box-v2-":version==2?".before-controller-v3-":".before-al26-v4-";
+  if(data)CopyNew(this,Path.GetFullPath(path)+marker+DateTime.UtcNow.ToString("yyyyMMdd-HHmmssfff")+"-"+Guid.NewGuid().ToString("N")+".db");
  }
  void BoxSchema() {
   long version=(long)Query("PRAGMA user_version")[0]["user_version"];
@@ -93,7 +95,7 @@ public sealed partial class InventoryStore {
    var old=GetStorageBox(box.Id);
    if(old.Revision!=box.Revision||box.Revision==long.MaxValue)throw new InvalidOperationException("盒子已被修改，请刷新后重试。");
    if(old.Code!=BoxCode(box.Code))throw new InvalidOperationException("盒码创建后不能修改。");
-   if((old.CabinetId!=box.CabinetId||old.Row!=box.Row||old.Column!=box.Column||old.Span!=box.Span)&&BoxHasActiveControllerTask(box.Id))throw new InvalidOperationException("盒子有未结束的柜控任务，不能移动或更改占位。");
+   if((old.CabinetId!=box.CabinetId||old.Row!=box.Row||old.Column!=box.Column||old.Span!=box.Span)&&(BoxHasActiveControllerTask(box.Id)||BoxHasActiveAl26Order(box.Id)))throw new InvalidOperationException("盒子有未结束的柜控任务，不能移动或更改占位。");
    var values=BoxValues(box,box.Id);
    if(Execute("UPDATE storage_box SET code=?,name=?,source=?,size=?,note=?,cabinet_id=?,project_id=?,row=?,column=?,span=?,revision=revision+1 WHERE id=? AND revision=?",values.Concat(new object[]{box.Id,box.Revision}).ToArray())!=1)throw new InvalidOperationException("盒子已被修改，请刷新后重试。");
   });
@@ -103,7 +105,7 @@ public sealed partial class InventoryStore {
   Transaction(delegate{
    var box=GetStorageBox(id);
    if(box.Revision!=expectedRevision)throw new InvalidOperationException("盒子已被修改，请刷新后重试。");
-   if(BoxHasActiveControllerTask(id))throw new InvalidOperationException("盒子有未结束的柜控任务，不能删除。");
+   if(BoxHasActiveControllerTask(id)||BoxHasActiveAl26Order(id))throw new InvalidOperationException("盒子有未结束的柜控任务，不能删除。");
    if(ListParts(true).Any(p=>SameSite(p.Box,box.Code)))throw new InvalidOperationException("盒子仍有关联库存（含归档记录），请先处理库存后再删除。");
    if(Execute("DELETE FROM storage_box WHERE id=? AND revision=?",id,expectedRevision)!=1)throw new InvalidOperationException("盒子已被修改，请刷新后重试。");
   });

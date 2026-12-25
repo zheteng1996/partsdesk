@@ -1,6 +1,7 @@
 using System; using System.Linq; using System.Collections.Generic; using System.Globalization;
 namespace Inventory {
 public sealed partial class InventoryStore {
+ internal const int CurrentSchemaVersion = 4;
  void Schema(){
  bool migrating=(long)Query("PRAGMA user_version")[0]["user_version"]<3;
  Execute(migrating?"PRAGMA foreign_keys=OFF":"PRAGMA foreign_keys=ON");
@@ -14,7 +15,7 @@ public sealed partial class InventoryStore {
  Execute("CREATE TABLE IF NOT EXISTS oplog(id INTEGER PRIMARY KEY AUTOINCREMENT,ts TEXT NOT NULL,batch_id TEXT,action TEXT NOT NULL,part_id INTEGER,delta INTEGER,payload TEXT,undone INTEGER NOT NULL DEFAULT 0)");
  Execute("CREATE INDEX IF NOT EXISTS idx_alias_part ON alias(part_id)");
  Execute("CREATE INDEX IF NOT EXISTS idx_alias_pattern ON alias(pattern)");
- Execute("CREATE INDEX IF NOT EXISTS idx_oplog_batch ON oplog(batch_id)"); MovementSchema(); BoxSchema(); ControllerSchema();
+ Execute("CREATE INDEX IF NOT EXISTS idx_oplog_batch ON oplog(batch_id)"); MovementSchema(); BoxSchema(); ControllerSchema(); Al26Schema();
  if(Query("PRAGMA foreign_key_check").Count!=0)throw new InvalidOperationException("数据库迁移后的引用校验失败。");
  }); } finally { Execute("PRAGMA foreign_keys=ON"); }
  }

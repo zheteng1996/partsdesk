@@ -188,6 +188,7 @@ namespace Inventory {
       Say("就绪");
       if(id=="cabinets") DrawCabinetPage();
       else if(id=="controller") DrawControllerPage();
+      else if(id=="al26") DrawAl26Page();
       else if(id=="projects") DrawBoxProjects();
       else if(id=="stock") DrawInventory();
       else if(id=="bom") DrawBom();

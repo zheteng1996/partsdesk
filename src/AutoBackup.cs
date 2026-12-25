@@ -115,7 +115,7 @@ namespace Inventory {
     src.Execute("PRAGMA query_only=ON");
     src.Execute("PRAGMA trusted_schema=OFF");
     long version=(long)src.Query("PRAGMA user_version")[0]["user_version"];
-    if(version<0||version>3)throw new InvalidOperationException("数据库版本不受支持。");
+    if(version<0||version>CurrentSchemaVersion)throw new InvalidOperationException("数据库版本不受支持。");
     string boxes=version>=2?" OR EXISTS(SELECT 1 FROM cabinet) OR EXISTS(SELECT 1 FROM box_project) OR EXISTS(SELECT 1 FROM storage_box)":"";
     if(version>=3)boxes+=" OR EXISTS(SELECT 1 FROM controller_task) OR EXISTS(SELECT 1 FROM controller_cabinet)";
     var data=src.Query("SELECT EXISTS(SELECT 1 FROM part) OR EXISTS(SELECT 1 FROM oplog)"+boxes+" AS present");

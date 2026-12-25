@@ -77,6 +77,7 @@ namespace Inventory {
    selectedBoxProject=box.ProjectId.Value;ShowPage("projects");Snapshot(Path.Combine(directory,"cabinet-projects.png"));
    using(var reopened=new InventoryStore(database))check(reopened.GetStorageBox(created.Id).Column==2&&reopened.GetPart(part.Id).QtyExact==7,"reopened database retains UI changes");
    VerifyControllerSimulation(directory);
+   VerifyAl26Page(directory);
    File.WriteAllText(Path.Combine(directory,"cabinet-verification.txt"),"PASS: create cabinet/project, single/double-width render, dark/light, content search, scan to unplaced box, add generic inventory, immutable box code, move without changing stock, collision rejection, project screen, persisted reopen; simulated cabinet task, exactly-once stock and restore of fault state.");
   }
   void VerifyControllerSimulation(string directory){

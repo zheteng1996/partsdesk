@@ -11,7 +11,7 @@ public sealed class ReceiptChange {
 public sealed partial class InventoryStore {
  void MovementSchema(){
    long version=(long)Query("PRAGMA user_version")[0]["user_version"];
-   if(version<0||version>3)throw new InvalidOperationException("数据库版本不受支持。");
+   if(version<0||version>CurrentSchemaVersion)throw new InvalidOperationException("数据库版本不受支持。");
    if(!Query("PRAGMA table_info(part)").Any(r=>S(r,"name")=="catalog_id")){
      Execute("ALTER TABLE part ADD COLUMN catalog_id INTEGER REFERENCES part(id)");
      Execute("UPDATE part SET catalog_id=id");

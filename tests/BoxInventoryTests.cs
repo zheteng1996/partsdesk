@@ -12,6 +12,7 @@ class BoxInventoryTests {
   using(var s=new InventoryStore(path)){
    long id=s.Add(new Part{Name="普通物品",Box=" legacy-a ",Slot="旧格",QtyExact=7,Note="原始备注"});
    s.Execute("INSERT INTO alias(part_id,field,pattern) VALUES(?,?,?)",id,"name","旧别名");
+   LegacyAl26Fixture.RemoveTables(s);
    s.Execute("DROP TABLE controller_task");s.Execute("DROP TABLE controller_cabinet");s.Execute("DROP TABLE storage_box");s.Execute("DROP TABLE cabinet");s.Execute("DROP TABLE box_project");
    if(version==0){s.Execute("DROP INDEX idx_part_catalog");s.Execute("ALTER TABLE part DROP COLUMN catalog_id");s.Execute("ALTER TABLE part DROP COLUMN archived");s.Execute("ALTER TABLE part DROP COLUMN revision");}
    s.Execute("PRAGMA user_version="+version);
@@ -24,7 +25,7 @@ class BoxInventoryTests {
    string path=Path.Combine(root,"boxes.db"),backup=Path.Combine(root,"backup.db"),dest=Path.Combine(root,"dest.db"),rollback=Path.Combine(root,"rollback.db");
    long cabinet,project,first,part,second;
    using(var s=new InventoryStore(path)){
-    Assert((long)s.Query("PRAGMA user_version")[0]["user_version"]==3,"new schema version");
+    Assert((long)s.Query("PRAGMA user_version")[0]["user_version"]==InventoryStore.CurrentSchemaVersion,"new schema version");
     Reject(()=>s.AddCabinet("bad",17,1),"cabinet over 16 rows");Reject(()=>s.AddCabinet("bad",0,1),"zero rows");
     cabinet=s.AddCabinet("轻型柜",2,4);project=s.AddBoxProject("台灯维修","电路及外壳");
     var a=Box(" a-01 ",cabinet,1,1,2);a.ProjectId=project;first=s.AddStorageBox(a);
@@ -99,7 +100,7 @@ class BoxInventoryTests {
     Assert(File.ReadAllBytes(legacy).SequenceEqual(before),"old restore source changed");
     using(var s=new InventoryStore(restored)){Assert(s.ListParts().Single().Box==" legacy-a "&&s.ListStorageBoxes().Count==0,"old restore migrated");}
     using(var s=new InventoryStore(legacy)){
-     Assert((long)s.Query("PRAGMA user_version")[0]["user_version"]==3,"old schema upgrade");
+     Assert((long)s.Query("PRAGMA user_version")[0]["user_version"]==InventoryStore.CurrentSchemaVersion,"old schema upgrade");
      var p=s.ListParts().Single();Assert(p.QtyExact==7&&p.Box==" legacy-a "&&p.Slot=="旧格"&&p.Note=="原始备注"&&p.CatalogId==p.Id&&s.Query("SELECT * FROM alias").Count==1,"migration preserves old stock");
      s.AddStorageBox(Box("LEGACY-A",null,0,0,1));
     }
@@ -111,7 +112,7 @@ class BoxInventoryTests {
     using(var s=new InventoryStore(legacy)){Assert(s.ListStorageBoxes().Count==1,"reopen after legacy adoption");}
     Assert(Directory.GetFiles(root,"v"+version+".db.before-box-v2-*.db").Length==1&&File.ReadAllBytes(snapshots[0]).SequenceEqual(snapshot),"reopening created or overwrote migration snapshot");
    }
-   string future=Path.Combine(root,"future.db");using(var s=new InventoryStore(future)){s.Add(new Part{Name="future",QtyExact=1});s.Execute("PRAGMA user_version=4");}
+   string future=Path.Combine(root,"future.db");using(var s=new InventoryStore(future)){s.Add(new Part{Name="future",QtyExact=1});s.Execute("PRAGMA user_version=5");}
    var futureBytes=File.ReadAllBytes(future);Reject(()=>{using(var s=new InventoryStore(future)){}},"future open");
    Assert(File.ReadAllBytes(future).SequenceEqual(futureBytes)&&Directory.GetFiles(root,"future.db.before-box-v2-*.db").Length==0,"future schema mutated or snapshotted");
    string bad=Path.Combine(root,"bad.db");File.Copy(backup,bad);

@@ -18,19 +18,25 @@ namespace Inventory {
    return value;
   }
   void NewMechanicalCabinet() {
-   var dialog=Dialog("添加机械柜 · 144 货位",480,410);
+   var dialog=Dialog("添加机械柜",480,505);
    var shell=new DockPanel{Margin=new Thickness(22)};var fields=new StackPanel();
-   var name=Field(fields,"柜子名称","C03 机械柜");
-   var prefix=Field(fields,"货位前缀","C03-A144");
-   fields.Children.Add(Txt("固定 16 层 × 9 列。货位层 R01 为最底层，列 C01 在左侧；软件的可视行仍从顶部开始。",12,muted));
+   var model=BoxChoice(fields,"柜型",new[]{"AL26B · 11 层 × 9 列 · 双盘","A144 · 16 层 × 9 列 · 单盒"},0);
+   var name=Field(fields,"柜子名称","AL26B 双层取物柜");
+   var prefix=Field(fields,"柜号","LAB-01");
+   model.SelectionChanged+=delegate{
+    if(name.Text=="AL26B 双层取物柜" || name.Text=="C03 机械柜") name.Text=model.SelectedIndex==0?"AL26B 双层取物柜":"C03 机械柜";
+    if(prefix.Text=="LAB-01" || prefix.Text=="C03-A144") prefix.Text=model.SelectedIndex==0?"LAB-01":"C03-A144";
+   };
+   fields.Children.Add(Txt("R01 在最底层，C01 在最左列。",12,muted));
    var error=Txt("",12,Danger);error.Margin=Gap(0,10,0,8);
    var save=Btn("创建机械柜",delegate{try{
-    selectedCabinet=store.AddControllerCabinet(name.Text,prefix.Text);unplacedBoxes=false;selectedStorageBox=0;selectedCellRow=selectedCellColumn=1;dialog.DialogResult=true;
+    selectedCabinet=model.SelectedIndex==0?store.AddAl26Cabinet(name.Text,prefix.Text):store.AddControllerCabinet(name.Text,prefix.Text);
+    unplacedBoxes=false;selectedStorageBox=0;selectedCellRow=selectedCellColumn=1;dialog.DialogResult=true;
    }catch(Exception ex){error.Text=ex.Message;}},true);
    var cancel=Btn("取消",dialog.Close);cancel.IsCancel=true;
    var bottom=new StackPanel();bottom.Children.Add(error);bottom.Children.Add(Row(save,cancel));Dock(shell,bottom,System.Windows.Controls.Dock.Bottom);
    shell.Children.Add(fields);dialog.Content=shell;
-   if(dialog.ShowDialog()==true){ShowPage("cabinets");Say("已创建 144 位机械柜；目前只支持演示模拟");}
+   if(dialog.ShowDialog()==true){ShowPage("cabinets");Say("已创建机械柜，可登记储位中的盒子");}
   }
   void NewCabinet() {
    var dialog = Dialog("新建小盒柜", 460, 485);

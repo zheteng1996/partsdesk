@@ -47,6 +47,21 @@ class ControllerTaskTests {
    }
    using(var s=new InventoryStore(dest)){}InventoryStore.RestoreBackup(backup,dest,rollback);
    using(var s=new InventoryStore(dest)){Assert(s.GetControllerTask(id).State=="faulted"&&s.GetControllerTask(id).Location=="C03-A144-R06-C07"&&s.GetPart(partId).QtyExact==5,"v3 restore retains task and stock");}
+   // Upgrade a v3 cabinet with an outstanding, already-posted pick before creating an AL26B cabinet.
+   string previous=Path.Combine(root,"controller-v3.db");
+   File.Copy(backup,previous);
+   using(var s=new InventoryStore(previous)){
+    LegacyAl26Fixture.RemoveTables(s);
+    s.Execute("PRAGMA user_version=3");
+   }
+   using(var s=new InventoryStore(previous)){
+    var pending=s.GetControllerTask(id);
+    Assert(pending.State=="faulted"&&pending.Quantity==3&&s.GetPart(partId).QtyExact==5,"v3 migration retains fault, reservation and debit");
+    var dual=s.AddAl26Cabinet("新增双盘柜","LAB-01");
+    Assert(s.Al26CabinetPrefix(dual)=="LAB-01","upgraded database can add AL26B");
+    Reject(()=>s.BindControllerCabinet(cabinet,"LAB-01"),"controller ID shared across cabinet types");
+   }
+   Assert(Directory.GetFiles(root,"controller-v3.db.before-al26-v4-*.db").Length==1,"v3 migration snapshot");
    string invalid=Path.Combine(root,"invalid.db");File.Copy(backup,invalid);
    using(var s=new InventoryStore(invalid))s.Execute("UPDATE controller_task SET quantity=2 WHERE id=?",id);
    Reject(()=>InventoryStore.InspectBackup(invalid),"task quantity and issue ledger disagree");
@@ -54,13 +69,14 @@ class ControllerTaskTests {
    long oldCabinet,oldBox,oldPart;
    using(var s=new InventoryStore(old)){
     oldCabinet=s.AddCabinet("旧柜",6,4);oldBox=s.AddStorageBox(new StorageBox{Code="OLD",Name="旧盒",Source="采购",Span=1,CabinetId=oldCabinet,Row=2,Column=2});oldPart=s.Add(new Part{Name="旧物品",Box="OLD",QtyExact=4});
+    LegacyAl26Fixture.RemoveTables(s);
     s.Execute("DROP TABLE controller_task");s.Execute("DROP TABLE controller_cabinet");s.Execute("PRAGMA foreign_keys=OFF");
     s.Execute("CREATE TABLE cabinet_v2(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL CHECK(length(trim(name)) BETWEEN 1 AND 80),rows INTEGER NOT NULL CHECK(rows BETWEEN 1 AND 12),columns INTEGER NOT NULL CHECK(columns BETWEEN 1 AND 12))");
     s.Execute("INSERT INTO cabinet_v2 SELECT * FROM cabinet");s.Execute("DROP TABLE cabinet");s.Execute("ALTER TABLE cabinet_v2 RENAME TO cabinet");s.Execute("PRAGMA user_version=2");s.Backup(oldBackup);
    }
    InventoryStore.InspectBackup(oldBackup);using(var s=new InventoryStore(oldRestored)){}InventoryStore.RestoreBackup(oldBackup,oldRestored,oldRollback);
    using(var s=new InventoryStore(oldRestored))Assert(s.GetStorageBox(oldBox).CabinetId==oldCabinet&&s.GetPart(oldPart).QtyExact==4,"v2 backup restores and upgrades");
-   using(var s=new InventoryStore(old))Assert(s.GetStorageBox(oldBox).CabinetId==oldCabinet&&s.GetPart(oldPart).QtyExact==4&&(long)s.Query("PRAGMA user_version")[0]["user_version"]==3,"v2 in-place upgrade preserves foreign keys");
+   using(var s=new InventoryStore(old))Assert(s.GetStorageBox(oldBox).CabinetId==oldCabinet&&s.GetPart(oldPart).QtyExact==4&&(long)s.Query("PRAGMA user_version")[0]["user_version"]==InventoryStore.CurrentSchemaVersion,"v2 in-place upgrade preserves foreign keys");
    Assert(Directory.GetFiles(root,"old-v2.db.before-controller-v3-*.db").Length==1,"v2 migration backup created once");
    Console.WriteLine("PASS: 16x9 cabinet mapping, atomic binding, one active job, lock/fault/restart, exact-once debit, door gate, retry, v2 migration and v3 restore.");
   } finally {Directory.Delete(root,true);}

@@ -2,7 +2,9 @@
 
 [English](README.en.md) · [![GPL-3.0-only](docs/gpl-3.0-only.svg)](LICENSE)
 
-> 当前分支为 **v0.3.0-controller-sim 紧凑小盒柜预览版**，基于 [YYC8039/partsdesk](https://github.com/YYC8039/partsdesk) 二次开发。
+> 当前分支为 **v0.4.0-al26b 双盘领料预览版**，基于 [YYC8039/partsdesk](https://github.com/YYC8039/partsdesk) 二次开发。
+>
+> 在演示库打开「AL26B 双盘领料」，用 20 盒演示单查看 B 盘可取时 A 盘逐盒归还的过程。[AL26B 操作与对接说明](docs/AL26B.md)
 >
 > 新增 [144 货位柜控模拟联调](docs/CONTROLLER-SIMULATION.md)，当前不连接真实设备。
 >

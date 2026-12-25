@@ -38,7 +38,7 @@ public sealed partial class InventoryStore {
   if(cabinet==null||cabinet.Rows!=16||cabinet.Columns!=9)throw new InvalidOperationException("受控柜必须是 16 层 × 9 列。");
   if(Query("SELECT id FROM controller_task WHERE cabinet_id=? AND state<>'completed' LIMIT 1",cabinetId).Count!=0)throw new InvalidOperationException("柜子有未结束任务，不能更改绑定。");
   var existing=Query("SELECT cabinet_id FROM controller_cabinet WHERE prefix=? AND cabinet_id<>?",prefix,cabinetId);
-  if(existing.Count!=0)throw new InvalidOperationException("柜控代号已绑定其他柜子。");
+  if(existing.Count!=0||Query("SELECT cabinet_id FROM al26_cabinet WHERE prefix=?",prefix).Count!=0)throw new InvalidOperationException("柜控代号已绑定其他柜子。");
   Execute("INSERT OR REPLACE INTO controller_cabinet(cabinet_id,prefix) VALUES(?,?)",cabinetId,prefix);
  }
  public long AddControllerCabinet(string name,string prefix){
